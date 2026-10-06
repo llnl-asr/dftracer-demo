@@ -1,0 +1,4 @@
+.git
+*.out
+setup.log
+.ipynb_checkpoints
