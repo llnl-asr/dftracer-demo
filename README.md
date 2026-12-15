@@ -1,45 +1,90 @@
-# dftracer-demo
+# DFTracer Notes
 
-A demo to run dftracer with different workloads.
+## MOGON Hygiene for DFTracer
 
-## Getting Started
+MOGON doesn't have any default module loaded when you logged in. Don't forget to load the necessary modules.
 
-1. **Setup the environment**:
+```bash
+module load mpi/OpenMPI/5.0.3-GCC-13.3.0 
+module load lang/Python/3.12.3-GCCcore-13.3.0
+```
 
-   ```bash
-   ./setup.sh
-   source ./install/bin/activate
-   ```
+For this training, make sure to use these accounts and projects for your Slurm jobs: 
 
-2. **Launch Jupyter**:
+```
+#SBATCH --account=nhr-hpckurs
+#SBATCH --partition=smallcpu # or parallel
+```
 
-   ```bash
-   jupyter lab
-   ```
+## General Python best practices
 
-3. **Follow the demo guides**:
-   - **Quick Start**: See `QUICK_START.md` for a brief overview
-   - **Complete Guide**: See `DEMO_NARRATIVE_GUIDE.md` for detailed instructions
+Due to the madness that can be induced by various Python libraries dependencies, always run your Python project inside a virtual environment.
 
-## Demo Contents
+```bash
+# creating a virtual environment called dftracer-install
+python -m venv [insert your environment name]
+```
 
-- **IOR Benchmark Demo** (`demo/ior/demo.ipynb`): Traditional I/O benchmarking with DFTracer
-- **DLIO Benchmark Demo** (`demo/dlio/demo.ipynb`): Deep learning I/O pattern analysis
+Once you have installed your own virtual environment, don't forget to activate it.
 
-## What You'll Learn
+```bash
+# activate the virtual environment
+source [your environment directory]/bin/activate
 
-- How to configure and use DFTracer for I/O profiling
-- Understanding different I/O patterns in HPC workloads
-- Analyzing trace data to identify performance bottlenecks
-- Using DFAnalyzer for visualization and insights
+```
 
-## License
+Test if they `python` and `pip` are coming from the virtual environment you created. 
 
-DFTracer Demo is distributed under the terms of the MIT license.
-All new contributions must be made under this license.
+```bash
+which pip
+which python
+```
 
-See [LICENSE](LICENSE) and [NOTICE](NOTICE) for details.
+Keep your `pip` up to date :smile: 
 
-SPDX-License-Identifier: MIT
+```
+pip install --upgrade pip
+```
 
-LLNL-CODE-2024514 — Applied Storage Research (ASR)
+## DFTracer Commons
+
+Installing DFTracer: 
+
+```bash
+pip install --pre dftracer[dfanalyzer]
+```
+Necessary variables to run DFTracer: 
+```bash
+# DFTracer needs to be enabled explicitly in case there's an annotation inside that will be triggered during normal run
+export DFTRACER_ENABLE=1
+
+# set the mode for the DFTracer. PRELOAD collects everything inside the application
+export DFTRACER_INIT=PRELOAD 
+
+# set where the log of DFTracer will stored
+export DFTRACER_LOG_FILE="$USER/dftracer-output“
+```
+Compacting DFTracer output
+```bash
+dftracer_split -n [application name] -c --verify
+```
+Running DFAnalyzer on the compacted output 
+```bash
+dfanalyzer \
+  trace_path=[absolute path of the directory of the compacted traces] \
+  analyzer/preset=posix \
+  hydra.run.dir=[absolute path of the directory of the output]
+```
+Running the visualization server
+```
+dftracer_server -d [directory of the compacted traces]
+```
+
+## Miscellaneous
+
+Sample scripts for this training can be found in: 
+
+```
+/lustre/project/nhr-hpckurs/DFTracer
+```
+
