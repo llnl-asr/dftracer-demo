@@ -1,0 +1,2 @@
+# chihub's only dependency: Chameleon's login helper, which also brings keystoneauth1.
+chameleon-ccauth>=0.4

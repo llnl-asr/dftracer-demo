@@ -1,0 +1,23 @@
+{
+  "title": "DFTracer Layout",
+  "description": "Arranges the tutorial notebook (right), a terminal (top left) and DFDashboard (bottom left).",
+  "type": "object",
+  "properties": {
+    "openOnStart": {
+      "type": "boolean",
+      "title": "Open the layout when JupyterLab starts",
+      "default": false
+    },
+    "notebookPath": {
+      "type": "string",
+      "title": "Notebook to open on the right, relative to the home directory",
+      "default": "dftracer-demo/dftracer-tutorial.ipynb"
+    },
+    "dashboardPath": {
+      "type": "string",
+      "title": "DFDashboard path under the server's base URL",
+      "default": "dfdashboard/"
+    }
+  },
+  "additionalProperties": false
+}

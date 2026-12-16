@@ -1,0 +1,4 @@
+/* The dashboard fills its pane edge to edge. */
+.dftracer-dashboard iframe {
+  border: none;
+}

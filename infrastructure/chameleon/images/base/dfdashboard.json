@@ -1,0 +1,16 @@
+{
+  "ServerProxy": {
+    "servers": {
+      "dfdashboard": {
+        "command": ["dfdashboard-lab", "{port}"],
+        "timeout": 120,
+        "new_browser_tab": false,
+        "launcher_entry": {
+          "enabled": true,
+          "title": "DFDashboard",
+          "icon_path": "/opt/dfdashboard/dfdashboard.svg"
+        }
+      }
+    }
+  }
+}

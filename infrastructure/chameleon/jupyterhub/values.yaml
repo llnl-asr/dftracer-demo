@@ -1,0 +1,66 @@
+# Zero to JupyterHub values for the DFTracer tutorial.
+# chihub fills in the __NAME__ placeholders and sends the result to the head node, which
+# installs the chart with it. To change settings on a running hub: edit /root/hub-values.yaml
+# on the head, then
+#   helm upgrade dftracer-hub jupyterhub/jupyterhub -n jhub --reuse-values -f /root/hub-values.yaml
+
+hub:
+  config:
+    JupyterHub:
+      # Any username plus the shared access code logs in and gets its own notebook pod.
+      authenticator_class: shared-password
+    Authenticator:
+      allow_all: true
+      admin_users:
+        - "__ADMIN_USER__"
+    SharedPasswordAuthenticator:
+      # The code handed to participants. It never grants admin rights.
+      user_password: "__HUB_PASSWORD__"
+      # Only the admin user may use this one (32+ characters).
+      admin_password: "__ADMIN_PASSWORD__"
+
+proxy:
+  service:
+    # k3s's built-in service load balancer binds this to port 80 on the nodes,
+    # so the head's floating IP serves the hub.
+    type: LoadBalancer
+
+singleuser:
+  image:
+    name: "__IMAGE__"
+    tag: "__TAG__"
+    pullPolicy: IfNotPresent
+  defaultUrl: /lab/tree/dftracer-demo/dftracer-tutorial.ipynb
+  startTimeout: 900
+  cpu:
+    guarantee: 1
+    limit: 4
+  memory:
+    guarantee: 2G
+    limit: 8G
+  storage:
+    type: dynamic
+    capacity: 10Gi  # k3s local-path storage: on the node's disk, not enforced
+    extraVolumes:
+      - name: shm
+        emptyDir:
+          medium: Memory
+          sizeLimit: 2Gi
+    extraVolumeMounts:
+      - name: shm
+        mountPath: /dev/shm  # MPI shared memory; the 64 MB default is too small
+  lifecycleHooks:
+    postStart:
+      exec:
+        # The home directory is a fresh volume: give each user their own copy of the demo.
+        command: ["sh", "-c", "[ -d \"$HOME/dftracer-demo\" ] || cp -r /opt/dftracer-demo \"$HOME/dftracer-demo\""]
+
+cull:
+  enabled: true
+  timeout: 14400  # stop notebooks idle for 4 hours
+
+prePuller:
+  hook:
+    enabled: true
+  continuous:
+    enabled: true  # nodes that join later pull the image before users land on them

@@ -1,0 +1,12 @@
+#!/bin/bash
+# Start DFDashboard for JupyterLab (jupyter-server-proxy runs this with a free port).
+# It watches ~/dftracer-demo/traces: every folder of .pfw.gz files there is a run, and
+# runs written while it is open show up without a restart.
+set -euo pipefail
+PORT=${1:?usage: dfdashboard-lab PORT}
+ROOT=${DFDASHBOARD_WATCH:-$HOME/dftracer-demo/traces}
+INDEX=${DFDASHBOARD_INDEX:-${XDG_CACHE_HOME:-$HOME/.cache}/dfdashboard}
+mkdir -p "$ROOT"
+# Fall back to /tmp when the cache folder is not writable (e.g. created by root).
+mkdir -p "$INDEX" 2>/dev/null && [ -w "$INDEX" ] || INDEX=$(mktemp -d /tmp/dfdashboard-index.XXXXXX)
+exec dfdashboard-serve --host 127.0.0.1 --port "$PORT" --watch "$ROOT" --index-dir "$INDEX"

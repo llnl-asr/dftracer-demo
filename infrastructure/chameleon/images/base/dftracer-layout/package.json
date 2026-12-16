@@ -1,0 +1,34 @@
+{
+  "name": "dftracer-layout",
+  "version": "0.1.0",
+  "description": "JupyterLab toggle for the DFTracer tutorial layout: notebook right, terminal top-left, DFDashboard bottom-left",
+  "license": "MIT",
+  "private": true,
+  "keywords": ["jupyter", "jupyterlab", "jupyterlab-extension"],
+  "files": ["lib/**/*.js", "schema/*.json", "style/*.css"],
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "style": "style/index.css",
+  "scripts": {
+    "build": "tsc && jupyter labextension build ."
+  },
+  "dependencies": {
+    "@jupyterlab/application": "^4.4.0",
+    "@jupyterlab/apputils": "^4.4.0",
+    "@jupyterlab/coreutils": "^6.4.0",
+    "@jupyterlab/docmanager": "^4.4.0",
+    "@jupyterlab/launcher": "^4.4.0",
+    "@jupyterlab/mainmenu": "^4.4.0",
+    "@jupyterlab/settingregistry": "^4.4.0",
+    "@lumino/widgets": "^2.5.0"
+  },
+  "devDependencies": {
+    "@jupyterlab/builder": "^4.4.0",
+    "typescript": "~5.5.4"
+  },
+  "jupyterlab": {
+    "extension": true,
+    "outputDir": "labextension",
+    "schemaDir": "schema"
+  }
+}
