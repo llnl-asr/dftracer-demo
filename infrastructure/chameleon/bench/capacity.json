@@ -1,0 +1,194 @@
+{
+  "node_types": {
+    "compute_cascadelake": {
+      "users_per_node": 8,
+      "tolerance": 1.2,
+      "baseline_s": 39.4,
+      "threads": 64,
+      "memory_gb": 187,
+      "highest_level_tested": 56,
+      "cpu": "Intel(R) Xeon(R) Gold 6242 CPU @ 2.80GHz",
+      "measured_utc": "2026-12-16T22:19Z",
+      "levels": [
+        {
+          "users": 1,
+          "median_s": 39.4,
+          "p90_s": 39.4,
+          "p90_slowdown": 1.0,
+          "failed": 0,
+          "cpu_peak_pct": 3,
+          "mem_peak_pct": 2,
+          "cell_p90_slowdown": {
+            "dfanalyzer npb": 1.0,
+            "dlio generate": 1.0,
+            "dlio train (traced)": 1.0,
+            "dfanalyzer dlio": 1.0
+          },
+          "pass": true
+        },
+        {
+          "users": 2,
+          "median_s": 39.8,
+          "p90_s": 40.0,
+          "p90_slowdown": 1.01,
+          "failed": 0,
+          "cpu_peak_pct": 11,
+          "mem_peak_pct": 3,
+          "cell_p90_slowdown": {
+            "dfanalyzer npb": 1.04,
+            "dlio generate": 1.07,
+            "dlio train (traced)": 1.0,
+            "dfanalyzer dlio": 0.98
+          },
+          "pass": true
+        },
+        {
+          "users": 4,
+          "median_s": 41.2,
+          "p90_s": 41.3,
+          "p90_slowdown": 1.05,
+          "failed": 0,
+          "cpu_peak_pct": 16,
+          "mem_peak_pct": 4,
+          "cell_p90_slowdown": {
+            "dfanalyzer npb": 1.06,
+            "dlio generate": 1.17,
+            "dlio train (traced)": 1.03,
+            "dfanalyzer dlio": 1.01
+          },
+          "pass": true
+        },
+        {
+          "users": 8,
+          "median_s": 43.4,
+          "p90_s": 43.6,
+          "p90_slowdown": 1.11,
+          "failed": 0,
+          "cpu_peak_pct": 29,
+          "mem_peak_pct": 7,
+          "cell_p90_slowdown": {
+            "dfanalyzer npb": 1.12,
+            "dlio generate": 1.36,
+            "dlio train (traced)": 1.07,
+            "dfanalyzer dlio": 1.07
+          },
+          "pass": true
+        },
+        {
+          "users": 12,
+          "median_s": 48.8,
+          "p90_s": 49.5,
+          "p90_slowdown": 1.26,
+          "failed": 0,
+          "cpu_peak_pct": 67,
+          "mem_peak_pct": 10,
+          "cell_p90_slowdown": {
+            "dfanalyzer npb": 1.17,
+            "dlio generate": 1.88,
+            "dlio train (traced)": 1.17,
+            "dfanalyzer dlio": 1.11
+          },
+          "pass": false
+        },
+        {
+          "users": 16,
+          "median_s": 54.5,
+          "p90_s": 55.4,
+          "p90_slowdown": 1.4,
+          "failed": 0,
+          "cpu_peak_pct": 85,
+          "mem_peak_pct": 13,
+          "cell_p90_slowdown": {
+            "dfanalyzer npb": 1.22,
+            "dlio generate": 2.38,
+            "dlio train (traced)": 1.3,
+            "dfanalyzer dlio": 1.19
+          },
+          "pass": false
+        },
+        {
+          "users": 24,
+          "median_s": 64.4,
+          "p90_s": 64.9,
+          "p90_slowdown": 1.64,
+          "failed": 0,
+          "cpu_peak_pct": 99,
+          "mem_peak_pct": 19,
+          "cell_p90_slowdown": {
+            "dfanalyzer npb": 1.25,
+            "dlio generate": 3.74,
+            "dlio train (traced)": 1.5,
+            "dfanalyzer dlio": 1.32
+          },
+          "pass": false
+        },
+        {
+          "users": 32,
+          "median_s": 80.6,
+          "p90_s": 87.2,
+          "p90_slowdown": 2.21,
+          "failed": 0,
+          "cpu_peak_pct": 98,
+          "mem_peak_pct": 20,
+          "cell_p90_slowdown": {
+            "dfanalyzer npb": 7.16,
+            "dlio generate": 3.04,
+            "dlio train (traced)": 1.66,
+            "dfanalyzer dlio": 1.25
+          },
+          "pass": false
+        },
+        {
+          "users": 40,
+          "median_s": 123.8,
+          "p90_s": 125.0,
+          "p90_slowdown": 3.17,
+          "failed": 0,
+          "cpu_peak_pct": 100,
+          "mem_peak_pct": 27,
+          "cell_p90_slowdown": {
+            "dfanalyzer npb": 8.51,
+            "dlio generate": 6.26,
+            "dlio train (traced)": 2.02,
+            "dfanalyzer dlio": 1.71
+          },
+          "pass": false
+        },
+        {
+          "users": 48,
+          "median_s": 144.5,
+          "p90_s": 145.7,
+          "p90_slowdown": 3.69,
+          "failed": 0,
+          "cpu_peak_pct": 100,
+          "mem_peak_pct": 38,
+          "cell_p90_slowdown": {
+            "dfanalyzer npb": 10.13,
+            "dlio generate": 7.18,
+            "dlio train (traced)": 2.27,
+            "dfanalyzer dlio": 1.94
+          },
+          "pass": false
+        },
+        {
+          "users": 56,
+          "median_s": 161.5,
+          "p90_s": 165.3,
+          "p90_slowdown": 4.19,
+          "failed": 0,
+          "cpu_peak_pct": 100,
+          "mem_peak_pct": 42,
+          "cell_p90_slowdown": {
+            "dfanalyzer npb": 11.47,
+            "dlio generate": 8.37,
+            "dlio train (traced)": 2.49,
+            "dfanalyzer dlio": 2.05
+          },
+          "pass": false
+        }
+      ],
+      "catalog_threads": 32
+    }
+  },
+  "note": "threads: CPUs the node itself reports (nproc); catalog_threads: Chameleon's reference API value for the type, used to scale to types that were not benchmarked."
+}

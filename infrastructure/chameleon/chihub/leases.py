@@ -84,16 +84,19 @@ def reservation_ids(lease: dict) -> dict[str, str]:
 
 
 def extend(site: Site, lease_id: str, hours: float) -> dict:
-    """Extend the end date. Renewal opens once 30% or less of the lease remains."""
+    """Move the end date later. Chameleon refuses if any reserved host or floating IP is booked
+    by someone else in the added time ("Not enough ... available"): try fewer hours."""
     lease = get_lease(site, lease_id)
-    start, end = parse_time(lease["start_date"]), parse_time(lease["end_date"])
-    remaining = (end - now()) / (end - start)
-    if remaining > 0.30:
-        raise ChameleonError(f"{remaining:.0%} of the lease remains; Chameleon allows renewal at 30%", "policy")
-    new_end = end + timedelta(hours=hours)
+    new_end = parse_time(lease["end_date"]) + timedelta(hours=hours)
     if (new_end - now()) > timedelta(hours=MAX_LEASE_HOURS):
         raise ChameleonError(f"new end {format_time(new_end)} is over {MAX_LEASE_HOURS}h from now", "policy")
-    return http.client(site).request("PUT", "reservation", f"/leases/{lease_id}", json={"end_date": format_time(new_end)})["lease"]
+    try:
+        return http.client(site).request("PUT", "reservation", f"/leases/{lease_id}",
+                                         json={"end_date": format_time(new_end)})["lease"]
+    except ChameleonError as e:
+        if "available" in str(e):
+            raise ChameleonError(f"{e} -- the added time is already booked by others; try fewer hours", "policy") from e
+        raise
 
 
 def delete(site: Site, lease_id: str) -> None:

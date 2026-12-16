@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest import mock
 
 from chihub import client as http
-from chihub import cluster, config, resources
+from chihub import capacity, cluster, config, resources
 from chihub.config import ChameleonError
 
 BASE = "https://fake.tacc"
@@ -291,6 +291,49 @@ class OfflineTest(unittest.TestCase):
         for name in ("IMAGE", "TAG", "HUB_PASSWORD", "ADMIN_PASSWORD", "ADMIN_USER"):
             self.assertIn(f'"__{name}__"', values)
 
+
+    def _capacity(self, table):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / "capacity.json"
+        path.write_text(json.dumps({"node_types": table}))
+        patcher = mock.patch.object(capacity, "CAPACITY_FILE", path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_users_per_node_measured_scaled_and_default(self):
+        self._capacity({"compute_cascadelake": {"users_per_node": 16, "catalog_threads": 64}})
+        self.assertEqual(capacity.users_per_node("compute_cascadelake", 64)[0], 16)
+        self.assertEqual(capacity.users_per_node("compute_zen3", 128), (32, "scaled by threads from compute_cascadelake"))
+        self._capacity({})
+        self.assertEqual(capacity.users_per_node("compute_zen3", 64)[0], 15)  # (64 - 2) // 4
+
+    def test_plan_sizes_nodes_from_users(self):
+        self._capacity({"compute_zen3": {"users_per_node": 12, "catalog_threads": 64}})
+        p = cluster.plan("hub", None, 8, None, None, {}, users=50)
+        self.assertEqual((p["node_type"], p["nodes"], p["users_per_node"]), ("compute_zen3", 5, 12))
+        p = cluster.plan("hub", None, 8, None, None, {}, users=10)
+        self.assertEqual(p["nodes"], 1)
+
+    def test_plan_refuses_more_users_than_free_hosts_hold(self):
+        self._capacity({"compute_zen3": {"users_per_node": 12, "catalog_threads": 64}})
+        with self.assertRaises(ChameleonError) as caught:
+            cluster.plan("hub", None, 8, None, None, {}, users=500)
+        self.assertIn("enough free hosts for 500 users", str(caught.exception))
+        self.assertEqual(self.fake.leases, {})
+
+    def test_users_sizing_sets_the_cpu_guarantee_at_boot(self):
+        self._capacity({"compute_zen3": {"users_per_node": 8, "catalog_threads": 64}})
+        cluster.up(cluster.plan("hub", None, 8, None, None, {}, users=30), log=lambda *a: None)
+        data, values = self._head_files()
+        self.assertIn("USERS_PER_NODE='8'", data)
+        self.assertIn("cpu:\n    guarantee: CPU_GUARANTEE_AT_BOOT\n    limit: CPU_LIMIT_AT_BOOT\n", values)
+
+    def test_nodes_sizing_keeps_the_default_guarantee(self):
+        cluster.up(cluster.plan("hub", 1, 8, None, None, {}), log=lambda *a: None)
+        data, values = self._head_files()
+        self.assertIn("USERS_PER_NODE='0'", data)
+        self.assertIn("cpu:\n    guarantee: 1\n    limit: 4\n", values)
 
 if __name__ == "__main__":
     unittest.main()

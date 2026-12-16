@@ -59,6 +59,7 @@ short-lived OpenStack tokens, so no long-lived application credentials are store
 | `images/base/` | Base image: DFTracer (pre-release from develop), DFAnalyzer, DLIO, Open MPI, DFDashboard, jupyter-server-proxy and the layout extension (`dftracer-layout/`) |
 | `images/tutorial/` | Tutorial image: the base image plus this demo, the notebook and `tools/trace_summary.py` |
 | `debug/check-hub.sh` | Connection check for participants: DNS, HTTPS, login, server, WebSocket |
+| `bench/` | Users-per-node benchmark and its results (`capacity.json`), used by `up --users` |
 | `tests/` | Offline tests against a fake Chameleon |
 
 ## 1. Login
@@ -116,12 +117,10 @@ The nodes run `docker.io/hdevarajan92/dftracer-tutorial:latest` unless you pass
 `--notebook-image`. Push the tutorial image first if you changed the notebook.
 
 ```bash
-# What is free right now for 4 nodes over 8 hours?
-python -m chihub find --nodes 4 --hours 8
-
-# Plan (reserves nothing), then create it
-python -m chihub up --nodes 4 --hours 8
-python -m chihub up --nodes 4 --hours 8 --yes
+# Plan for 60 participants (reserves nothing), then create it
+python -m chihub up --users 60 --hours 8
+python -m chihub up --users 60 --hours 8 --yes
+# or choose the node count yourself:  up --nodes 4 ...   (`find --nodes 4` lists what is free)
 
 # Wait for JupyterHub (bare metal boot, k3s, image pull: allow 20+ minutes)
 python -m chihub wait
@@ -135,9 +134,11 @@ charged whether used or not.
 When `up` finishes it prints the URL, the access code and the admin password. Pass
 `--access-code` to choose the code yourself (8 or more letters or digits).
 
-**Sizing**: each user is guaranteed 1 CPU and 2 GB, and may burst to 4 CPUs and 8 GB
-(`singleuser` in `jupyterhub/values.yaml`). A typical 48-core, 192 GB node fits about
-40 users by guarantees. Plan on 1 node per 20-30 participants, plus one spare.
+**Sizing**: each user may burst to 4 CPUs and 8 GB (`singleuser` in `jupyterhub/values.yaml`).
+With `--users N`, `up` takes users per node from `bench/capacity.json` (measured by
+[bench/](bench/README.md)), reserves `ceil(N / users per node)` nodes, and raises each user's
+CPU guarantee so that Kubernetes puts no more than that many users on a node. With `--nodes`,
+each user is guaranteed 1 CPU and 2 GB.
 
 ## 4. During the tutorial
 
@@ -148,7 +149,7 @@ in their own home directory.
 
 ```bash
 python -m chihub show          # lease end, servers, URL, access code, admin password, hub status
-python -m chihub extend --hours 4   # allowed once 30% or less of the lease remains
+python -m chihub extend --hours 24  # up to 7 days from now; may change the IP (see ADMIN.md)
 ```
 
 On the head node (`ssh cc@<floating IP>`):

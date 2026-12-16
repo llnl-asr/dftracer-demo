@@ -79,7 +79,7 @@ def _options(args) -> dict:
 
 
 def cmd_up(args) -> int:
-    p = cluster.plan(args.name, args.nodes, args.hours, args.site, args.node_type, _options(args))
+    p = cluster.plan(args.name, args.nodes, args.hours, args.site, args.node_type, _options(args), users=args.users)
     if args.access_code:
         p["hub_password"] = cluster.check_access_code(args.access_code)
     p["http_only"] = args.http_only
@@ -87,6 +87,9 @@ def cmd_up(args) -> int:
     for key in ("site_name", "node_type", "processor", "threads", "memory", "free_now", "nodes", "hours", "estimated_su",
                 "image", "notebook_image", "key_name", "z2jh_version", "admin_user"):
         print(f"  {key:14} {p[key]}")
+    if p.get("users"):
+        print(f"  {'users':14} {p['users']}: {p['users_per_node']} per node ({p['capacity_source']}); "
+              f"each user's CPU guarantee is set at boot so no node takes more")
     for w in p["warnings"]:
         print(f"  WARNING: {w}")
     if not args.yes:
@@ -162,7 +165,9 @@ def parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_find)
 
     s = sub.add_parser("up", help="reserve N nodes and deploy JupyterHub on them (dry run without --yes)")
-    s.add_argument("--nodes", type=int, required=True, help="bare metal nodes; the first is also the hub")
+    size = s.add_mutually_exclusive_group(required=True)
+    size.add_argument("--users", type=int, help="participants to host: picks the node count from bench/capacity.json")
+    size.add_argument("--nodes", type=int, help="bare metal nodes; the first is also the hub")
     s.add_argument("--hours", type=float, default=8, help="lease length (max 168)")
     s.add_argument("--name", default="dftracer-hub", help="lease and server name prefix")
     s.add_argument("--site", help="tacc, uc or ncar (default: the most available)")
@@ -179,7 +184,7 @@ def parser() -> argparse.ArgumentParser:
 
     for name, fn, text in (("wait", cmd_wait, "wait until JupyterHub answers"),
                            ("show", cmd_show, "show lease, servers, URL, access code and admin password"),
-                           ("extend", cmd_extend, "extend the lease (allowed once 30%% or less remains)"),
+                           ("extend", cmd_extend, "move the lease end later (up to 7 days from now)"),
                            ("down", cmd_down, "delete servers, security group and lease (dry run without --yes)")):
         s = sub.add_parser(name, help=text)
         s.add_argument("--name", default="dftracer-hub")

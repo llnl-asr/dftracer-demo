@@ -15,7 +15,7 @@ import string
 import time
 from pathlib import Path
 
-from . import client as http
+from . import capacity, client as http
 from . import compute, config, leases, resources
 from .config import ChameleonError, Site
 
@@ -98,6 +98,11 @@ def hub_values(state: dict) -> str:
         text = text.replace("proxy:\n", "proxy:\n  https:\n    enabled: true\n    type: secret\n"
                             "    hosts:\n      - \"__HTTPS_HOST__\"\n    secret:\n      name: hub-tls\n", 1)
         values["HTTPS_HOST"] = state["https_host"]
+    if state.get("users_per_node"):
+        # Sized by --users: head.sh replaces these with a guarantee that fits at most
+        # users_per_node users on a node, from the node's own CPU count.
+        text = text.replace("  cpu:\n    guarantee: 1\n    limit: 4\n",
+                            "  cpu:\n    guarantee: CPU_GUARANTEE_AT_BOOT\n    limit: CPU_LIMIT_AT_BOOT\n", 1)
     for key, value in values.items():
         text = text.replace(f"__{key}__", value)
     leftover = re.findall(r'"__([A-Z0-9_]+)__"', text)
@@ -108,15 +113,21 @@ def hub_values(state: dict) -> str:
 
 # --- plan -----------------------------------------------------------------------
 
-def plan(name: str, nodes: int, hours: float, site: str | None, node_type: str | None, options: dict) -> dict:
-    if nodes < 1:
+def plan(name: str, nodes: int | None, hours: float, site: str | None, node_type: str | None, options: dict,
+         users: int | None = None) -> dict:
+    """Pick a site and node type. With users, size the cluster from bench/capacity.json instead of nodes."""
+    if users is None and (nodes is None or nodes < 1):
         raise ChameleonError("nodes must be at least 1", "input")
     if not (options.get("admin_user") or DEFAULTS["admin_user"]).isalnum():
         raise ChameleonError("the admin username must be letters and digits only", "input")
     if state_path(name).is_file():
         raise ChameleonError(f"deployment {name!r} already exists: run `down --name {name}` first or pick another --name", "input")
     sites = [config.get_site(site)] if site else config.configured_sites()
-    choice = resources.most_available(sites, nodes, hours, node_type)
+    sizing = {}
+    if users is not None:
+        choice, nodes, sizing = _size_for_users(sites, users, hours, node_type)
+    else:
+        choice = resources.most_available(sites, nodes, hours, node_type)
     chosen = config.get_site(choice["site"])
     estimate = resources.estimate_su(choice["node_type"], nodes, hours)
     cap = config.max_su()
@@ -142,8 +153,27 @@ def plan(name: str, nodes: int, hours: float, site: str | None, node_type: str |
         "estimated_su": estimate,
         "key_name": key or None,
         "warnings": warnings,
+        **sizing,
         **{k: options.get(k) or v for k, v in DEFAULTS.items()},
     }
+
+
+def _size_for_users(sites, users: int, hours: float, node_type: str | None) -> tuple[dict, int, dict]:
+    """The most available node type with enough free hosts for this many users."""
+    found, errors = resources.candidates(sites, 1, hours, node_type)
+    options = []
+    for c in found:
+        try:
+            per_node, source = capacity.users_per_node(c["node_type"], c["threads"])
+        except ChameleonError:
+            continue
+        need = capacity.nodes_for(users, per_node)
+        options.append((c, need, per_node, source))
+        if c["free_now"] >= need:
+            return c, need, {"users": users, "users_per_node": per_node, "capacity_source": source}
+    best = ", ".join(f"{c['node_type']}@{c['site_name']}: need {n}, free {c['free_now']}" for c, n, _, _ in options[:4])
+    detail = f"; site errors: {errors}" if errors else ""
+    raise ChameleonError(f"no node type has enough free hosts for {users} users ({best}){detail}", "input")
 
 
 # --- up -------------------------------------------------------------------------
@@ -197,7 +227,9 @@ def up(p: dict, log=print) -> dict:
     log("Launching head node")
     hub_data = base64.b64encode(hub_values(state).encode()).decode()
     head_data = render("head.sh", {**common, "Z2JH_VERSION": p["z2jh_version"], "HUB_VALUES_B64": hub_data,
-                                         "HTTPS_HOST": state["https_host"] or "", "LETSENCRYPT_EMAIL": email or ""})
+                                         "HTTPS_HOST": state["https_host"] or "", "LETSENCRYPT_EMAIL": email or "",
+                                         "USERS_PER_NODE": state.get("users_per_node") or 0,
+                                         "SYSTEM_CPUS": capacity.SYSTEM_CPUS, "CPU_LIMIT": capacity.CPU_LIMIT})
     state["head_id"] = compute.launch(site, compute.server_body(f"{p['name']}-head", image, flavor, network, host_reservation,
                                                                 head_data, p["key_name"], f"{p['name']}-sg"))
     save_state(state)
@@ -279,10 +311,27 @@ def show(state: dict) -> dict:
     return out
 
 
-def extend(state: dict, hours: float) -> dict:
+def extend(state: dict, hours: float, log=print) -> dict:
+    """Move the lease end later. Blazar may swap the floating IP while doing so: attach the new
+    one to the head and record the new URL."""
     site = config.get_site(state["site"])
     lease = leases.extend(site, state["lease_id"], hours)
-    return {"lease": lease.get("name"), "end_utc": lease.get("end_date")}
+    out = {"lease": lease.get("name"), "end_utc": lease.get("end_date")}
+    ids = leases.reservation_ids(leases.get_lease(site, state["lease_id"]))
+    fip = compute.reserved_floating_ip(site, ids["virtual:floatingip"])
+    if fip["id"] != state.get("floating_ip_id"):
+        log(f"Chameleon gave the lease a new floating IP: {state.get('floating_ip')} -> {fip['floating_ip_address']}")
+        compute.attach_floating_ip(site, fip["id"], state["head_id"])
+        state.update(floating_ip=fip["floating_ip_address"], floating_ip_id=fip["id"])
+        if state.get("https_host"):
+            state["https_host"] = f"{fip['floating_ip_address'].replace('.', '-')}.sslip.io"
+            state["url"] = f"https://{state['https_host']}"
+            out["action"] = f"ssh cc@{state['floating_ip']} sudo dftracer-hub-rehost {state['https_host']}"
+        else:
+            state["url"] = f"http://{state['floating_ip']}"
+        save_state(state)
+        out["new_url"] = state["url"]
+    return out
 
 
 # --- down -----------------------------------------------------------------------

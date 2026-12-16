@@ -42,14 +42,17 @@ Every command below is `.venv/bin/python -m chihub ...`, shortened here to `chih
 ## 2. Deploy (the day before, or at least an hour before)
 
 ```bash
-chihub find --nodes 2 --hours 8          # which node types are free right now
-chihub up --nodes 2 --hours 8            # shows the plan and estimated cost; reserves nothing
-chihub up --nodes 2 --hours 8 --yes      # reserves the nodes and starts them
+chihub up --users 60 --hours 8           # shows the plan and estimated cost; reserves nothing
+chihub up --users 60 --hours 8 --yes     # reserves the nodes and starts them
 chihub wait                              # until the hub answers
 ```
 
-**How many nodes:** plan on 1 node per 20-30 participants, plus one spare. Each participant is
-guaranteed 1 CPU and 2 GB, and can burst to 4 CPUs and 8 GB.
+**How many nodes:** give `--users` the number of participants, plus a few for instructors and
+people who log in twice. `up` works out the node count from a benchmark of how many
+participants one node holds without slowing each other down
+([bench/README.md](bench/README.md)), and the plan shows the numbers it used. It also makes
+Kubernetes spread participants so no node gets more than that. To choose the count yourself,
+use `--nodes N` instead.
 
 **How long it takes:** about 20-30 minutes. Bare-metal boot takes 10-20 minutes, then
 Kubernetes, the HTTPS certificate, and every node pulling the 1.2 GB tutorial image.
@@ -178,10 +181,22 @@ so use `kubectl -n jhub get pods` to find it.
 
 ```bash
 chihub show                      # when the reservation ends
-chihub extend --hours 4          # allowed once 30% or less of the reservation is left
+chihub extend --hours 24         # up to 7 days from now, if no one else has booked the nodes or IP
 chihub down                      # shows what will be deleted
 chihub down --yes                # deletes the nodes, IP and reservation
 ```
+
+**Extending can change the hub's address.** If another reservation has booked the public IP
+for the added time, Chameleon either refuses ("Not enough floating IPs available": try fewer
+hours) or moves the lease to a different IP. `extend` then attaches the new IP and prints the
+new URL plus one command to run, which gets a certificate for the new name:
+
+```bash
+ssh cc@<new IP> sudo dftracer-hub-rehost <a-b-c-d>.sslip.io
+```
+
+Send participants the new URL. Their servers and files are unaffected. Extend before the
+tutorial, not during it.
 
 Everyone's files are deleted with the nodes. Remind participants to download anything they
 want to keep before you run `down`.

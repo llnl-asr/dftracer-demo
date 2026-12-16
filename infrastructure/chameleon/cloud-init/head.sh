@@ -15,6 +15,10 @@ HUB_VALUES_B64='@@HUB_VALUES_B64@@'
 # <a-b-c-d>.sslip.io for HTTPS (empty: plain HTTP), and the optional Let's Encrypt contact.
 HTTPS_HOST='@@HTTPS_HOST@@'
 LETSENCRYPT_EMAIL='@@LETSENCRYPT_EMAIL@@'
+# From `up --users`: at most this many users per node (0: the values' own CPU guarantee).
+USERS_PER_NODE='@@USERS_PER_NODE@@'
+SYSTEM_CPUS='@@SYSTEM_CPUS@@'
+CPU_LIMIT='@@CPU_LIMIT@@'
 
 STATE=/var/lib/dftracer-hub
 mkdir -p "$STATE"
@@ -40,6 +44,12 @@ fi
 umask 077
 echo "$HUB_VALUES_B64" | base64 -d > /root/hub-values.yaml
 umask 022
+if [ "$USERS_PER_NODE" -gt 0 ]; then
+  # Guarantee each user enough CPU that the scheduler puts at most USERS_PER_NODE on a node.
+  read -r GUAR LIM < <(python3 -c "import math,os; g=max(0.5, math.floor((os.cpu_count()-$SYSTEM_CPUS)/$USERS_PER_NODE*10)/10); print(g, max($CPU_LIMIT, g))")
+  sed -i "s/CPU_GUARANTEE_AT_BOOT/$GUAR/; s/CPU_LIMIT_AT_BOOT/$LIM/" /root/hub-values.yaml
+  echo "users per node: $USERS_PER_NODE, CPU guarantee $GUAR, limit $LIM ($(nproc) CPUs)"
+fi
 
 status "installing k3s server"
 # Traefik is disabled: JupyterHub's proxy takes port 80 through k3s's service load balancer.
@@ -87,5 +97,33 @@ helm repo update
 helm upgrade --install dftracer-hub jupyterhub/jupyterhub \
   --namespace jhub --version "$Z2JH_VERSION" \
   --values /root/hub-values.yaml "${EXTRA[@]}" --timeout 45m --wait
+
+# Extending a lease can give it a different floating IP, and so a new sslip.io name. After
+# `chihub extend` attaches the new IP, `sudo dftracer-hub-rehost <a-b-c-d>.sslip.io` gets a
+# certificate for the new name and points the hub at it.
+cat > /usr/local/sbin/dftracer-hub-rehost <<'REHOST'
+#!/bin/bash
+set -euo pipefail
+HOST=${1:?usage: dftracer-hub-rehost <a-b-c-d>.sslip.io}
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+command -v certbot >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot
+if [ ! -s "/etc/letsencrypt/live/$HOST/fullchain.pem" ]; then
+  # certbot answers on port 80, which the hub's proxy holds while its service is a LoadBalancer
+  kubectl -n jhub patch svc proxy-public -p '{"spec":{"type":"ClusterIP"}}'
+  for i in $(seq 1 30); do ss -ltn | grep -q ':80 ' || break; sleep 2; done
+  certbot certonly --standalone -d "$HOST" --register-unsafely-without-email --agree-tos --non-interactive \
+    || { kubectl -n jhub patch svc proxy-public -p '{"spec":{"type":"LoadBalancer"}}'; exit 1; }
+fi
+kubectl -n jhub create secret tls hub-tls --cert="/etc/letsencrypt/live/$HOST/fullchain.pem" \
+  --key="/etc/letsencrypt/live/$HOST/privkey.pem" --dry-run=client -o yaml | kubectl apply -f -
+helm upgrade dftracer-hub jupyterhub --repo https://hub.jupyter.org/helm-chart/ -n jhub \
+  --version "$(helm -n jhub list -o json | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["chart"].split("-")[-1])')" \
+  --reuse-values --set proxy.service.type=LoadBalancer --set proxy.https.enabled=true \
+  --set proxy.https.type=secret --set "proxy.https.hosts={$HOST}" --set proxy.https.secret.name=hub-tls --wait
+kubectl -n jhub rollout restart deploy/proxy && kubectl -n jhub rollout status deploy/proxy --timeout=180s
+kubectl -n jhub rollout restart deploy/hub && kubectl -n jhub rollout status deploy/hub --timeout=300s
+echo "hub now at https://$HOST"
+REHOST
+chmod 755 /usr/local/sbin/dftracer-hub-rehost
 
 if [ ${#EXTRA[@]} -gt 0 ]; then status "ready (plain HTTP: no certificate)"; else status "ready"; fi
