@@ -27,14 +27,20 @@ The first start takes up to a minute. You then see JupyterLab:
 
 ## 2. Follow the tutorial
 
-- Work through `dftracer-tutorial.ipynb` from the top. Run a cell with **Shift+Enter**.
-- Every step is a `%%bash` cell. You can run it in place, or copy the commands below
-  `%%bash` into the terminal.
-- The dashboard on the lower left shows trace files as they appear. A run is marked done when
-  the notebook finishes it.
+- The tutorial has two levels. Start with **`1-ior-tutorial.ipynb`** (it opens on its own),
+  then go on to **`2-dlio-tutorial.ipynb`**. Run a cell with **Shift+Enter**, from the top.
+- Each level runs an application with DFTracer, summarizes the trace with DFAnalyzer, builds an
+  I/O report, opens DFDashboard (timeline and flame graph) inside the notebook, and ranks the
+  application's I/O problems with DFDiagnoser.
+- Shell steps are `%%bash` cells. You can run them in place, or copy the commands below
+  `%%bash` into the terminal on the left.
 - The **DFTracer Tutorial Layout** command (View menu or the Launcher) brings back the
-  three-panel layout if you close a panel.
-- Your files live in your home folder, under `dftracer-demo/`.
+  terminal-and-notebook layout if you close a panel. DFDashboard is also in the Launcher, to
+  open it in a full tab.
+- Your files live in your home folder, under `dftracer-demo/`. Each time your server starts,
+  it fetches the latest version of the tutorial. Your edits are kept. If one clashes with an
+  update, the update wins and your edit is saved: `git -C ~/dftracer-demo stash list` in the
+  terminal shows it, and `git -C ~/dftracer-demo stash pop` brings it back.
 
 Good to know:
 

@@ -1,0 +1,63 @@
+# DFAnalyzer fact rules for the DLIO tutorial (analyzer/preset=ai, which matches DLIO 2's
+# event names: compute, fetch.iter, the reader and the data loader).
+#
+# Each rule is checked in every time window of the time_range view. DFDiagnoser follows each
+# fact over the windows. fetch_pressure is the diagnoser's name for "training waits for data".
+schema_version: analysisfact-rules.v1
+defaults:
+  rule_version: "1.0.0"
+  emit_mode: detail
+  confidence: "0.80"
+
+rules:
+  # The training loop waits for data: fetching a batch takes a large share of fetch + compute.
+  - id: dlio.fetch_pressure.v1
+    priority: 100
+    source_view: time_range
+    fact_type: fetch_pressure
+    scope_layer: fetch_data
+    required_metrics: [fetch_data_time_sum, compute_time_sum]
+    derived_metrics:
+      stall_frac: "fillna0(fetch_data_time_sum) / max(fillna0(fetch_data_time_sum) + fillna0(compute_time_sum), 1e-9)"
+    when: "stall_frac >= 0.20"
+    severity_score: "clip01(stall_frac)"
+    opportunity_tags: [more_read_threads, prefetching, larger_batches]
+
+  # Data loading that compute does not hide.
+  - id: dlio.unoverlapped_loading.v1
+    priority: 95
+    source_view: time_range
+    fact_type: unoverlapped_data_loading
+    scope_layer: data_loader
+    required_metrics: [u_data_loader_time_sum, data_loader_time_sum]
+    derived_metrics:
+      u_frac: "fillna0(u_data_loader_time_sum) / max(fillna0(data_loader_time_sum), 1e-9)"
+    when: "u_frac >= 0.30"
+    severity_score: "clip01(u_frac)"
+    opportunity_tags: [prefetching, more_read_threads]
+
+  # The reader issues small reads, and reading is most of its POSIX time.
+  - id: dlio.small_reads.v1
+    priority: 90
+    source_view: time_range
+    fact_type: small_read_dominance
+    scope_layer: reader_posix
+    required_metrics: [posix_read_time_sum, posix_time_sum, posix_read_size_call_mean]
+    derived_metrics:
+      read_frac: "fillna0(posix_read_time_sum) / max(fillna0(posix_time_sum), 1e-9)"
+    when: "read_frac >= 0.30 and posix_read_size_call_mean < 1048576"
+    severity_score: "clip01(0.5 * read_frac + 0.5 * (1048576 - posix_read_size_call_mean) / 1048576)"
+    opportunity_tags: [larger_read_size, file_format]
+
+  # Opening and decoding a sample file costs most of the reader's time.
+  - id: dlio.reader_open_cost.v1
+    priority: 85
+    source_view: time_range
+    fact_type: reader_open_cost
+    scope_layer: reader
+    required_metrics: [reader_open_time_sum, reader_time_sum]
+    derived_metrics:
+      open_frac: "fillna0(reader_open_time_sum) / max(fillna0(reader_time_sum), 1e-9)"
+    when: "open_frac >= 0.50"
+    severity_score: "clip01(open_frac)"
+    opportunity_tags: [fewer_larger_files, file_format]

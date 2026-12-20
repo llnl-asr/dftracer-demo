@@ -1,6 +1,6 @@
 {
   "title": "DFTracer Layout",
-  "description": "Arranges the tutorial notebook (right), a terminal (top left) and DFDashboard (bottom left).",
+  "description": "Arranges a terminal (left) and the tutorial notebook (right).",
   "type": "object",
   "properties": {
     "openOnStart": {
@@ -10,13 +10,8 @@
     },
     "notebookPath": {
       "type": "string",
-      "title": "Notebook to open on the right, relative to the home directory",
-      "default": "dftracer-demo/dftracer-tutorial.ipynb"
-    },
-    "dashboardPath": {
-      "type": "string",
-      "title": "DFDashboard path under the server's base URL",
-      "default": "dfdashboard/"
+      "title": "Notebook to open on the right when none is in focus, relative to the home directory",
+      "default": "dftracer-demo/1-ior-tutorial.ipynb"
     }
   },
   "additionalProperties": false

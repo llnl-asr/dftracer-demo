@@ -47,6 +47,12 @@ chihub up --users 60 --hours 8 --yes     # reserves the nodes and starts them
 chihub wait                              # until the hub answers
 ```
 
+**Which code:** every participant's server clones the tutorial from GitHub when it starts,
+and pulls the latest commit each time it restarts. The default is
+`https://github.com/llnl-asr/dftracer-demo.git` at branch `develop`. Pick another with
+`--ref <branch>` (and `--repo <url>` for a fork). The branch needs `1-ior-tutorial.ipynb` at
+its top.
+
 **How many nodes:** give `--users` the number of participants, plus a few for instructors and
 people who log in twice. `up` works out the node count from a benchmark of how many
 participants one node holds without slowing each other down
@@ -131,6 +137,14 @@ and the access code never grants admin rights.
 Servers idle for 4 hours are stopped automatically. Files are kept, and logging in again
 restarts the server.
 
+### Fixing the tutorial during the session
+
+Push the fix to the branch the hub uses. Servers that start from then on get it. Running
+servers get it when restarted: ask participants to use **File > Hub Control Panel > Stop My
+Server**, then **Start My Server**, or use **Stop server** / **Start server** on the admin page.
+Participants' own edits are kept unless they clash with the fix, and outputs such as `traces/`
+are never touched.
+
 ## 5. During the tutorial: what is going on underneath
 
 The admin page does not show errors or resource use. For those, log in to the head node:
@@ -147,6 +161,7 @@ ssh cc@<hub IP>          # the IP in the URL, with dots
 | Who is using CPU and memory? | `kubectl top pods -n jhub --sort-by=memory` |
 | Are the nodes full? | `kubectl top nodes`, `kubectl describe nodes \| grep -A5 Allocated` |
 | Logins, failed logins, spawn errors | `kubectl -n jhub logs deploy/hub --tail=200` |
+| Did their code update? | `kubectl -n jhub exec jupyter-<name> -- tail ~/.dftracer-demo-sync.log` |
 | Errors across the cluster, newest last | `kubectl -n jhub get events --sort-by=.lastTimestamp \| tail -30` |
 | Did the setup finish? | `cat /var/lib/dftracer-hub/status`, `sudo tail -f /var/log/dftracer-hub-setup.log` |
 

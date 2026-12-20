@@ -2,7 +2,7 @@
 # Build, and optionally push, the DFTracer images.
 #
 #   images/build.sh base [--push]              the tools image -> $BASE_IMAGE
-#   images/build.sh tutorial [TAG] [--push]    demo + notebook FROM $BASE_IMAGE
+#   images/build.sh tutorial [TAG] [--push]    start-up settings FROM $BASE_IMAGE (code is cloned at start)
 #                                              (TAG defaults to dftracer-tutorial:latest)
 #
 # BASE_IMAGE defaults to docker.io/$DOCKERHUB_NAMESPACE/dftracer-base:latest.
@@ -11,7 +11,6 @@
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REPO=$(cd "$HERE/../../.." && pwd)
 PLATFORM=${PLATFORM:-linux/amd64}
 
 usage() { sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
@@ -40,12 +39,8 @@ case "${1:-}" in
         IMAGE=${2:-dftracer-tutorial:latest}
         CONTEXT=$(mktemp -d)
         trap 'rm -rf "$CONTEXT"' EXIT
-        # The repository's demo files (not .git or infrastructure/), the notebook and its tools.
-        mkdir -p "$CONTEXT/demo"
-        rsync -a --exclude .git --exclude infrastructure "$REPO/" "$CONTEXT/demo/"
-        cp "$HERE"/tutorial/notebooks/*.ipynb "$CONTEXT/demo/"
-        cp -r "$HERE/tutorial/tools" "$CONTEXT/demo/tools"
-        cp "$HERE/tutorial/Dockerfile" "$HERE/tutorial/10-copy-demo.sh" "$HERE/tutorial/overrides.json" "$CONTEXT/"
+        # No tutorial code: users' servers clone it at start (jupyterhub/sync-demo.sh).
+        cp "$HERE/tutorial/Dockerfile" "$HERE/tutorial/overrides.json" "$HERE/../jupyterhub/sync-demo.sh" "$CONTEXT/"
         docker build --platform "$PLATFORM" --build-arg BASE_IMAGE="$BASE_IMAGE" -t "$IMAGE" "$CONTEXT"
         ;;
     *)

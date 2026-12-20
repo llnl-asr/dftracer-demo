@@ -30,7 +30,7 @@ singleuser:
     name: "__IMAGE__"
     tag: "__TAG__"
     pullPolicy: IfNotPresent
-  defaultUrl: /lab/tree/dftracer-demo/dftracer-tutorial.ipynb
+  defaultUrl: /lab/tree/dftracer-demo/1-ior-tutorial.ipynb
   startTimeout: 900
   cpu:
     guarantee: 1
@@ -49,11 +49,19 @@ singleuser:
     extraVolumeMounts:
       - name: shm
         mountPath: /dev/shm  # MPI shared memory; the 64 MB default is too small
-  lifecycleHooks:
-    postStart:
-      exec:
-        # The home directory is a fresh volume: give each user their own copy of the demo.
-        command: ["sh", "-c", "[ -d \"$HOME/dftracer-demo\" ] || cp -r /opt/dftracer-demo \"$HOME/dftracer-demo\""]
+  # The tutorial code is not in the image. Every time a user's server starts, the image's
+  # start script runs sync-demo.sh, which clones or updates ~/dftracer-demo from this repo
+  # and branch before JupyterLab opens. chihub puts the script's current text here, so it
+  # replaces the image's copy.
+  extraEnv:
+    DFTRACER_DEMO_REPO: "__DEMO_REPO__"
+    DFTRACER_DEMO_REF: "__DEMO_REF__"
+  extraFiles:
+    sync-demo:
+      mountPath: /usr/local/bin/before-notebook.d/10-sync-demo.sh
+      mode: 0755
+      stringData: |
+__SYNC_SCRIPT__
 
 cull:
   enabled: true

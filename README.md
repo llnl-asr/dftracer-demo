@@ -88,3 +88,18 @@ Sample scripts for this training can be found in:
 /lustre/project/nhr-hpckurs/DFTracer
 ```
 
+
+## Hands-on notebooks
+
+Two levels, each running an application with DFTracer and then analysing it end to end:
+DFAnalyzer summary, a Darshan-style I/O report with timelines, DFDashboard (timeline and flame
+graph) embedded in the notebook, and the top I/O problems from DFDiagnoser.
+
+| Notebook | Application |
+|---|---|
+| `1-ior-tutorial.ipynb` | IOR, traced through `LD_PRELOAD` |
+| `2-dlio-tutorial.ipynb` | DLIO (UNet3D), traced by its built-in DFTracer support |
+
+`tools/dftracer_tutorial.py` holds the report and notebook helpers, `rules/` the DFAnalyzer rules
+the diagnosis uses. The notebooks run in the tutorial container; see
+`infrastructure/chameleon/README.md`.

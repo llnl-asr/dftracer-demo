@@ -21,6 +21,7 @@ from .config import ChameleonError, Site
 
 CLOUD_INIT = config.ROOT / "cloud-init"
 HUB_VALUES = config.ROOT / "jupyterhub" / "values.yaml"
+SYNC_SCRIPT = config.ROOT / "jupyterhub" / "sync-demo.sh"
 DEFAULTS = {
     "image": "CC-Ubuntu22.04",
     # Each user's notebook image (images/build.sh tutorial ... --push). Every node pulls it.
@@ -28,6 +29,9 @@ DEFAULTS = {
     "z2jh_version": "4.5.0",  # JupyterHub 5.5: has the shared-password authenticator (5.3+)
     "k3s_version": "",  # empty: the k3s stable channel
     "admin_user": "instructor",
+    # The tutorial code: each user's server clones or updates it from here at every start.
+    "demo_repo": "https://github.com/llnl-asr/dftracer-demo.git",
+    "demo_ref": "develop",
 }
 
 
@@ -91,6 +95,8 @@ def hub_values(state: dict) -> str:
     """jupyterhub/values.yaml with the image, admin user and passwords filled in."""
     name, tag = split_image(state["notebook_image"])
     values = {"IMAGE": name, "TAG": tag, "ADMIN_USER": state["admin_user"],
+              "DEMO_REPO": state.get("demo_repo") or DEFAULTS["demo_repo"],
+              "DEMO_REF": state.get("demo_ref") or DEFAULTS["demo_ref"],
               "HUB_PASSWORD": state["hub_password"], "ADMIN_PASSWORD": state["admin_password"]}
     text = HUB_VALUES.read_text()
     if state.get("https_host"):
@@ -105,7 +111,9 @@ def hub_values(state: dict) -> str:
                             "  cpu:\n    guarantee: CPU_GUARANTEE_AT_BOOT\n    limit: CPU_LIMIT_AT_BOOT\n", 1)
     for key, value in values.items():
         text = text.replace(f"__{key}__", value)
-    leftover = re.findall(r'"__([A-Z0-9_]+)__"', text)
+    script = "".join(f"        {line}".rstrip() + "\n" for line in SYNC_SCRIPT.read_text().splitlines())
+    text = text.replace("__SYNC_SCRIPT__\n", script, 1)
+    leftover = re.findall(r'"__([A-Z0-9_]+)__"|^__([A-Z0-9_]+)__$', text, re.M)
     if leftover:
         raise ChameleonError(f"values.yaml: unfilled placeholders {leftover}", "internal")
     return text
@@ -135,6 +143,10 @@ def plan(name: str, nodes: int | None, hours: float, site: str | None, node_type
         raise ChameleonError(f"estimated {estimate} SU exceeds CHAMELEON_MAX_SU_PER_LEASE={cap}", "policy")
     if not re.fullmatch(r"[A-Za-z0-9._/:@-]+", options.get("notebook_image") or DEFAULTS["notebook_image"]):
         raise ChameleonError("--notebook-image must be an image reference like docker.io/NAME/IMAGE:TAG", "input")
+    if not re.fullmatch(r"(https://|git@)[A-Za-z0-9._/:@~-]+", options.get("demo_repo") or DEFAULTS["demo_repo"]):
+        raise ChameleonError("--repo must be a git URL like https://github.com/ORG/REPO.git", "input")
+    if not re.fullmatch(r"[A-Za-z0-9._/-]+", options.get("demo_ref") or DEFAULTS["demo_ref"]):
+        raise ChameleonError("--ref must be a branch or tag name", "input")
     key = config.key_name(chosen)
     warnings = []
     if not key:

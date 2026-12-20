@@ -57,7 +57,8 @@ short-lived OpenStack tokens, so no long-lived application credentials are store
 | `jupyterhub/values.yaml` | JupyterHub settings: login, per-user CPU and memory, storage, idle culling. `up` fills it in and sends it to the head node |
 | `images/build.sh` | Builds and pushes the two images |
 | `images/base/` | Base image: DFTracer (pre-release from develop), DFAnalyzer, DLIO, Open MPI, DFDashboard, jupyter-server-proxy and the layout extension (`dftracer-layout/`) |
-| `images/tutorial/` | Tutorial image: the base image plus this demo, the notebook and `tools/trace_summary.py` |
+| `images/tutorial/` | Tutorial image: the base image plus start-up settings. It holds no tutorial code |
+| `jupyterhub/sync-demo.sh` | Clones or updates `~/dftracer-demo` from the repo at every server start |
 | `debug/check-hub.sh` | Connection check for participants: DNS, HTTPS, login, server, WebSocket |
 | `bench/` | Users-per-node benchmark and its results (`capacity.json`), used by `up --users` |
 | `tests/` | Offline tests against a fake Chameleon |
@@ -93,8 +94,16 @@ Use `.venv/bin/python -m chihub` (or activate the venv) for every command below.
 ## 2. Images
 
 Both images go to Docker Hub, and the nodes pull the tutorial image from there. The base image
-takes 20-30 minutes to build, so rebuild it only when the tools change. The tutorial image
-(demo files and notebook) builds in a minute on top of it.
+takes 20-30 minutes to build, so rebuild it only when the tools change. The tutorial image adds
+only start-up settings and builds in a minute on top of it.
+
+**The tutorial code is not in either image.** The notebooks (`1-ior-tutorial.ipynb`,
+`2-dlio-tutorial.ipynb`), `tools/`, `rules/`, the recorded traces and the job scripts live at
+the top of this repository. Every time
+a user's server starts, `jupyterhub/sync-demo.sh` clones or updates `~/dftracer-demo` from the
+repo and branch the hub was deployed with, before JupyterLab opens. To change the tutorial, push
+to that branch. New servers and restarted servers get the change, with no image rebuild and no
+redeploy.
 
 ```bash
 docker login
@@ -106,15 +115,21 @@ images/build.sh tutorial docker.io/$DOCKERHUB_NAMESPACE/dftracer-tutorial:latest
 Try the tutorial image locally (any x86_64 machine, or Docker Desktop with emulation):
 
 ```bash
-docker run --rm -p 8888:8888 docker.io/hdevarajan92/dftracer-tutorial:latest
+docker run --rm -p 8888:8888 --shm-size=2g docker.io/hdevarajan92/dftracer-tutorial:latest
+docker run --rm -p 8888:8888 --shm-size=2g -e DFTRACER_DEMO_REF=my-branch docker.io/hdevarajan92/dftracer-tutorial:latest
 ```
+
+`--shm-size=2g` matters: DLIO's PyTorch data loader passes batches through `/dev/shm`, and
+Docker's default 64 MB is too small (the hub gives each server 2 GiB).
 
 Images are built for `linux/amd64`, because DFTracer has no arm64 wheels.
 
 ## 3. Before the tutorial
 
 The nodes run `docker.io/hdevarajan92/dftracer-tutorial:latest` unless you pass
-`--notebook-image`. Push the tutorial image first if you changed the notebook.
+`--notebook-image`. Users' code comes from `--repo` (default
+`https://github.com/llnl-asr/dftracer-demo.git`) at `--ref` (default `develop`). Push the
+notebook there before the tutorial: the branch must have `1-ior-tutorial.ipynb` at its top.
 
 ```bash
 # Plan for 60 participants (reserves nothing), then create it
@@ -144,8 +159,10 @@ each user is guaranteed 1 CPU and 2 GB.
 
 Give participants the URL and the access code, and have them log in with a name of their own.
 Keep the admin password to yourself.
-The notebook opens at `dftracer-demo/dftracer-tutorial.ipynb`. Their copy of the demo lives
-in their own home directory.
+The notebook opens at `dftracer-demo/1-ior-tutorial.ipynb` (Level 1, IOR); Level 2 (DLIO) is `2-dlio-tutorial.ipynb`. Each user's clone of the repo
+lives in their own home directory and is updated every time their server starts. Their edits
+are kept on top of updates. If an edit clashes with an update, the update wins and the edit is
+saved in `git -C ~/dftracer-demo stash list`. Log: `~/.dftracer-demo-sync.log`.
 
 ```bash
 python -m chihub show          # lease end, servers, URL, access code, admin password, hub status

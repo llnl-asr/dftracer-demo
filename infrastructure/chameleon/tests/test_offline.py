@@ -267,7 +267,7 @@ class OfflineTest(unittest.TestCase):
         self.assertEqual(state["url"], "http://129.114.0.10")
         data, values = self._head_files()
         self.assertIn("HTTPS_HOST=''", data)
-        self.assertNotIn("https:", values)
+        self.assertNotIn("\n  https:\n", values)
 
     def test_bad_letsencrypt_email_reserves_nothing(self):
         with mock.patch.dict(os.environ, {"LETSENCRYPT_EMAIL": "o'brien@example.org"}):
@@ -334,6 +334,23 @@ class OfflineTest(unittest.TestCase):
         data, values = self._head_files()
         self.assertIn("USERS_PER_NODE='0'", data)
         self.assertIn("cpu:\n    guarantee: 1\n    limit: 4\n", values)
+
+    def test_code_is_cloned_from_repo_and_ref(self):
+        p = cluster.plan("hub", 1, 8, None, None, {"demo_ref": "conference/ipdps-27"})
+        cluster.up(p, log=lambda *a: None)
+        _, values = self._head_files()
+        self.assertIn('DFTRACER_DEMO_REPO: "https://github.com/llnl-asr/dftracer-demo.git"', values)
+        self.assertIn('DFTRACER_DEMO_REF: "conference/ipdps-27"', values)
+        self.assertIn("mountPath: /usr/local/bin/before-notebook.d/10-sync-demo.sh", values)
+        self.assertIn("\n        _dftracer_demo_sync() {\n", values)  # script embedded, indented under stringData
+        self.assertNotIn("__SYNC_SCRIPT__", values)
+
+    def test_bad_repo_or_ref_reserves_nothing(self):
+        for opts in ({"demo_repo": "file:///etc"}, {"demo_ref": "main; rm -rf /"}):
+            with self.assertRaises(ChameleonError):
+                cluster.plan("hub", 1, 8, None, None, opts)
+        self.assertEqual(self.fake.leases, {})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,8 @@
 # Runs inside one benchmark pod: a participant working through the whole tutorial notebook.
 # Prints "@@CELL <n> <start> <end> <exit>" per code cell and "@@TOTAL <seconds> <failed cells>".
 set -u
-cp -r /opt/dftracer-demo "$HOME/dftracer-demo"
+git clone -q --depth 1 --branch "${DFTRACER_DEMO_REF:-develop}" \
+  "${DFTRACER_DEMO_REPO:-https://github.com/llnl-asr/dftracer-demo.git}" "$HOME/dftracer-demo" || exit 1
 cd "$HOME/dftracer-demo"
 python - <<'EOF'
 import json, subprocess, sys, time

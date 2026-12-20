@@ -75,7 +75,8 @@ def cmd_key(args) -> int:
 
 def _options(args) -> dict:
     return {"image": args.image, "notebook_image": args.notebook_image, "z2jh_version": args.z2jh_version,
-            "k3s_version": args.k3s_version, "admin_user": args.admin_user}
+            "k3s_version": args.k3s_version, "admin_user": args.admin_user,
+            "demo_repo": args.repo, "demo_ref": args.ref}
 
 
 def cmd_up(args) -> int:
@@ -85,7 +86,7 @@ def cmd_up(args) -> int:
     p["http_only"] = args.http_only
     print("Plan:")
     for key in ("site_name", "node_type", "processor", "threads", "memory", "free_now", "nodes", "hours", "estimated_su",
-                "image", "notebook_image", "key_name", "z2jh_version", "admin_user"):
+                "image", "notebook_image", "demo_repo", "demo_ref", "key_name", "z2jh_version", "admin_user"):
         print(f"  {key:14} {p[key]}")
     if p.get("users"):
         print(f"  {'users':14} {p['users']}: {p['users_per_node']} per node ({p['capacity_source']}); "
@@ -174,6 +175,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--node-type", help="exact node type (default: the most available x86_64 compute type)")
     s.add_argument("--image", help=f"Chameleon image (default {cluster.DEFAULTS['image']})")
     s.add_argument("--notebook-image", help=f"each user's image (default {cluster.DEFAULTS['notebook_image']})")
+    s.add_argument("--repo", help=f"tutorial code, cloned or updated at every server start (default {cluster.DEFAULTS['demo_repo']})")
+    s.add_argument("--ref", help=f"branch or tag of --repo (default {cluster.DEFAULTS['demo_ref']})")
     s.add_argument("--z2jh-version", help=f"Zero to JupyterHub chart version (default {cluster.DEFAULTS['z2jh_version']})")
     s.add_argument("--k3s-version", help="k3s version (default: stable channel)")
     s.add_argument("--admin-user", help=f"JupyterHub admin username (default {cluster.DEFAULTS['admin_user']})")

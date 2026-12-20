@@ -1,0 +1,65 @@
+# DFAnalyzer fact rules for the IOR tutorial (analyzer/preset=posix).
+#
+# Each rule is checked in every time window of the time_range view (analyzer.time_granularity
+# sets the window length). A rule that holds emits a fact with a severity in 0..1; DFDiagnoser
+# then follows each fact over the windows: how often it fires, for how long, and its trend.
+# The heuristics follow WisIO (Yildirim et al.): a problem matters when it holds a large share
+# of the I/O time, not merely when it occurs.
+schema_version: analysisfact-rules.v1
+defaults:
+  rule_version: "1.0.0"
+  emit_mode: detail
+  confidence: "0.80"
+
+rules:
+  # Small writes: write calls take a real share of the I/O time and move under 1 MiB each.
+  - id: ior.small_writes.v1
+    priority: 90
+    source_view: time_range
+    fact_type: small_write_dominance
+    scope_layer: posix
+    required_metrics: [posix_write_time_sum, posix_time_sum, posix_write_size_call_mean]
+    derived_metrics:
+      write_frac: "fillna0(posix_write_time_sum) / max(fillna0(posix_time_sum), 1e-9)"
+    when: "write_frac >= 0.10 and posix_write_size_call_mean < 1048576"
+    severity_score: "clip01(0.5 * write_frac + 0.5 * (1048576 - posix_write_size_call_mean) / 1048576)"
+    opportunity_tags: [larger_transfer_size, write_aggregation]
+
+  # Small reads: the same for reads.
+  - id: ior.small_reads.v1
+    priority: 89
+    source_view: time_range
+    fact_type: small_read_dominance
+    scope_layer: posix
+    required_metrics: [posix_read_time_sum, posix_time_sum, posix_read_size_call_mean]
+    derived_metrics:
+      read_frac: "fillna0(posix_read_time_sum) / max(fillna0(posix_time_sum), 1e-9)"
+    when: "read_frac >= 0.10 and posix_read_size_call_mean < 1048576"
+    severity_score: "clip01(0.5 * read_frac + 0.5 * (1048576 - posix_read_size_call_mean) / 1048576)"
+    opportunity_tags: [larger_transfer_size, read_ahead]
+
+  # Sync-bound: fsync and friends hold a quarter or more of the I/O time.
+  - id: ior.sync_dominance.v1
+    priority: 95
+    source_view: time_range
+    fact_type: sync_dominance
+    scope_layer: posix
+    required_metrics: [posix_sync_time_sum, posix_time_sum]
+    derived_metrics:
+      sync_frac: "fillna0(posix_sync_time_sum) / max(fillna0(posix_time_sum), 1e-9)"
+    when: "sync_frac >= 0.25"
+    severity_score: "clip01(sync_frac)"
+    opportunity_tags: [fewer_syncs, sync_once_per_file]
+
+  # Metadata-bound: open, close, seek and stat hold a third or more of the I/O time.
+  - id: ior.metadata_dominance.v1
+    priority: 87
+    source_view: time_range
+    fact_type: metadata_dominance
+    scope_layer: posix
+    required_metrics: [posix_metadata_time_sum, posix_time_sum]
+    derived_metrics:
+      meta_frac: "fillna0(posix_metadata_time_sum) / max(fillna0(posix_time_sum), 1e-9)"
+    when: "meta_frac >= 0.33"
+    severity_score: "clip01(meta_frac)"
+    opportunity_tags: [metadata_reduction, fewer_seeks]

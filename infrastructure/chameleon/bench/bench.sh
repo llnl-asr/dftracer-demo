@@ -6,6 +6,7 @@
 #   sudo bash bench.sh [IMAGE] [NODE] [K ...]
 #   sudo NODE_TYPE=compute_cascadelake bash bench.sh docker.io/hdevarajan92/dftracer-tutorial:latest "" 1 8 16 24 32
 #
+# The code is cloned from DFTRACER_DEMO_REPO at DFTRACER_DEMO_REF (default develop) in each pod.
 # Results: ./results/<node type>/k<K>/ (pod logs, node samples). Analyse with analyze.py.
 set -euo pipefail
 export KUBECONFIG=${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}
@@ -47,7 +48,7 @@ spec:
     image: $IMAGE
     imagePullPolicy: IfNotPresent
     command: ["bash", "/bench/user.sh"]
-    env: [{name: HOME, value: /home/jovyan}]
+    env: [{name: HOME, value: /home/jovyan}, {name: DFTRACER_DEMO_REPO, value: "${DFTRACER_DEMO_REPO:-https://github.com/llnl-asr/dftracer-demo.git}"}, {name: DFTRACER_DEMO_REF, value: "${DFTRACER_DEMO_REF:-develop}"}]
     resources:
       requests: {cpu: "$CPU_REQ", memory: "$MEM_REQ"}
       limits: {cpu: "$CPU_LIM", memory: "$MEM_LIM"}

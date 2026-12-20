@@ -1,7 +1,7 @@
 {
   "name": "dftracer-layout",
   "version": "0.1.0",
-  "description": "JupyterLab toggle for the DFTracer tutorial layout: notebook right, terminal top-left, DFDashboard bottom-left",
+  "description": "JupyterLab toggle for the DFTracer tutorial layout: terminal left, notebook right",
   "license": "MIT",
   "private": true,
   "keywords": ["jupyter", "jupyterlab", "jupyterlab-extension"],
